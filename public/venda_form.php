@@ -30,8 +30,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $erro = 'Escolha o cliente.';
     } elseif ($valores['descricao'] === '' || tamanho($valores['descricao']) > 160) {
         $erro = 'Descreva o que foi vendido (até 160 caracteres).';
-    } elseif ($total === null || $total <= 0) {
-        $erro = 'Informe o valor total da venda, por exemplo 3599,00.';
+    } elseif ($total === null || $total <= 0 || $total > 999999) {
+        $erro = 'Informe o valor total da venda, por exemplo 3599,00 (até R$ 999.999,00).';
     } elseif ($entrada === null || $entrada < 0) {
         $erro = 'A entrada não pode ser negativa.';
     } elseif ($entrada >= $total) {
