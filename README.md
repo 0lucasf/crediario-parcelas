@@ -1,5 +1,7 @@
 # Crediário com Parcelas (carnê da loja)
 
+[![CI](https://github.com/0lucasf/crediario-parcelas/actions/workflows/ci.yml/badge.svg)](https://github.com/0lucasf/crediario-parcelas/actions/workflows/ci.yml)
+
 Loja de móveis e eletros aqui do interior vende muito no crediário
 próprio: o cliente leva a geladeira e paga em 12 parcelas no carnê.
 O problema é controlar quem pagou, quem atrasou e quanto cobrar de
@@ -8,6 +10,14 @@ multa e juros sem fazer conta na mão toda vez.
 Fiz esse sistema para isso: cadastra o cliente, registra a venda e o
 carnê nasce pronto. Parcela vencida aparece na tela de inadimplentes
 já com multa e juros calculados.
+
+
+## Telas
+
+Capturas reais do sistema rodando localmente, com os dados fictícios de exemplo do `database.sql`:
+
+![Painel do crediário com vencidos e próximos vencimentos](docs/screenshots/painel.png)
+![Tela de inadimplentes com multa e juros calculados](docs/screenshots/inadimplentes.png)
 
 ## O que dá para fazer
 
@@ -67,8 +77,10 @@ Acesse <http://localhost:8011> e entre com o usuário de exemplo:
 
 Os clientes e vendas de exemplo são fictícios, com datas relativas a
 hoje: uma geladeira com parcela vencida, um sofá em dia e uma TV
-recém-vendida. O script `database.sql` cria um banco novo; para
-recomeçar do zero, apague o arquivo `.fdb` e rode o script de novo.
+recém-vendida. O script `database.sql` cria um banco **novo** — ele não serve para
+atualizar um banco que já tem dados (veja "Backup e atualização"
+abaixo). Para testar do zero, crie o banco de teste com outro nome de
+arquivo `.fdb`, sem apagar o banco que está em uso.
 Num banco criado antes da regra da parcela mínima, a tela já recusa
 financiamento que geraria parcela de R$ 0,00; para o banco recusar
 também, recrie pelo script ou aplique os `CHECK`s, a exceção
@@ -112,3 +124,142 @@ Firebird num problema real de loja. Ainda não tem: pagamento parcial
 de parcela, renegociação de dívida, aviso automático por WhatsApp nem
 consulta de crédito do cliente. A multa e os juros são fixos (2% e
 1% ao mês). Testei com Firebird 3.0 e PHP 8.3 no Linux.
+
+## Modelagem do banco
+
+```mermaid
+erDiagram
+    CLIENTES ||--o{ VENDAS : compra
+    VENDAS ||--|{ PARCELAS : "gera o carnê"
+    USUARIOS {
+        int id PK
+        string email UK
+        string senha_hash
+    }
+    CLIENTES {
+        int id PK
+        string nome
+        string telefone
+        string endereco
+    }
+    VENDAS {
+        int id PK
+        int cliente_id FK
+        decimal valor_total
+        decimal entrada
+        int qtd_parcelas
+        date primeira_parcela
+    }
+    PARCELAS {
+        int id PK
+        int venda_id FK
+        int numero
+        date vencimento
+        decimal valor
+        date pago_em
+        decimal valor_pago
+        decimal multa
+        decimal juros
+    }
+```
+
+## Regras de negócio e exemplo
+
+- **Divisão do carnê** (procedure `gerar_parcelas`): o financiado
+  (`valor_total - entrada`) é dividido em centavos inteiros; a sobra vai
+  para a última parcela. Exemplo: R$ 1.000,00 em 3x vira
+  R$ 333,33 + R$ 333,33 + R$ 333,34 — a soma é exatamente R$ 1.000,00.
+- **Parcela mínima de R$ 0,01**: se o financiado tiver menos centavos que
+  parcelas (ex.: R$ 0,01 em 3x), a venda é recusada na tela, pelo `CHECK`
+  `ck_vendas_financiado_minimo`, pela exception `ex_financiado_minimo` da
+  procedure e pelo `CHECK` de valor positivo em `parcelas`. Nada é
+  arredondado em silêncio nem a quantidade de parcelas é mudada sozinha.
+- **Atraso** (função `encargo_atraso`): multa de 2% uma vez + juros de
+  1% ao mês proporcionais aos dias. Exemplo: parcela de R$ 250,00 com
+  30 dias de atraso paga R$ 250,00 + R$ 5,00 (multa) + R$ 2,50 (juros) =
+  **R$ 257,50**. Com 15 dias, os juros caem pela metade: R$ 1,25.
+- **Baixa sem duplicar**: a parcela é travada com `WITH LOCK` na
+  transação de recebimento; parcela já paga não baixa de novo.
+- A view `vw_parcelas` junta parcela, venda e cliente e calcula
+  `dias_atraso`; painel e inadimplentes leem dela, então os números não
+  divergem entre telas.
+
+## Segurança e erros
+
+- Login com `password_verify` sobre hash bcrypt gravado no banco; a senha
+  de exemplo do `database.sql` é pública de propósito (é dado fictício de
+  estudo) e **precisa ser trocada** antes de qualquer uso real.
+- Sessão com cookie `httponly` e `samesite=Lax`, regeneração do ID de
+  sessão no login e token CSRF em todos os formulários que gravam dados.
+- Consultas com prepared statements do PDO; saída escapada com
+  `htmlspecialchars`.
+- O `config.php` (caminho do `.fdb` e senha do Firebird) fica fora do Git
+  pelo `.gitignore`. Em uso real, crie um usuário Firebird próprio para o
+  sistema em vez de usar o `SYSDBA`, e não exponha a porta 3050 na
+  internet.
+- Erros de regra do banco (exceptions próprias, `CHECK`s) são tratados na
+  tela com mensagem em português; erro inesperado de conexão aparece como
+  falha ao conectar — confira caminho do `.fdb`, senha e se o serviço do
+  Firebird está rodando.
+
+## Backup e atualização de um banco existente
+
+O `database.sql` é script de **criação**, não de migração: rodar de novo
+num banco existente não atualiza estrutura nem deve ser o caminho para
+"recomeçar". Apagar o `.fdb` apaga todos os dados de forma irreversível,
+então isso nunca é o procedimento padrão.
+
+Backup com a ferramenta oficial do Firebird (`gbak`), sem parar o banco:
+
+```bash
+gbak -b -user SYSDBA -password <senha> localhost:/caminho/banco.fdb backup-AAAA-MM-DD.fbk
+```
+
+Restauração (sempre para um arquivo **novo**, conferindo antes de trocar
+o banco em uso):
+
+```bash
+gbak -c -user SYSDBA -password <senha> backup-AAAA-MM-DD.fbk localhost:/caminho/banco-restaurado.fdb
+```
+
+Para atualizar a estrutura de um banco que já tem dados:
+
+1. Faça backup com `gbak` e guarde o `.fbk` fora da pasta do sistema.
+2. Aplique só as alterações novas (um `ALTER TABLE`, uma procedure
+   recriada com `CREATE OR ALTER`, um `CHECK` novo) num script separado,
+   testando antes numa cópia restaurada do backup.
+3. Se um `CHECK` novo recusar dados antigos, corrija os dados primeiro —
+   não force a alteração apagando registros.
+4. Só depois de conferir na cópia, aplique no banco em uso, de
+   preferência com ninguém usando o sistema.
+
+Migração específica já documentada neste projeto: banco criado antes da
+regra da parcela mínima continua recusando a venda na tela; para o banco
+recusar também, aplique os `CHECK`s, a exception e a procedure atual do
+`database.sql` seguindo os passos acima (resolvendo antes qualquer
+parcela zerada já gravada).
+
+## Testes
+
+Automatizado, contra um banco Firebird de teste criado pelo
+`database.sql` (cada caso roda em transação desfeita no fim):
+
+```bash
+php tests/teste_parcelas.php
+```
+
+São 23 casos: fronteiras da parcela mínima na tela e no banco
+(R$ 0,03 em 3x passa, R$ 0,02 não; R$ 0,24 em 24x passa, R$ 0,23 não),
+soma das parcelas igual ao financiado e valores grandes sem estourar a
+conta de centavos (`BIGINT`). Resultado na última revisão:
+**23/23 passaram** (PHP 8.3, Firebird 3.0).
+
+Roteiro manual rápido: entrar com o usuário de exemplo, conferir no
+painel a parcela vencida da geladeira, abrir Inadimplentes e ver multa +
+juros, receber uma parcela e confirmar que ela some dos vencidos e não
+aceita segunda baixa.
+
+## Licença e autoria
+
+Feito por Lucas França como projeto de estudo/portfólio. Licença MIT —
+veja o arquivo [LICENSE](LICENSE).
