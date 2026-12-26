@@ -37,7 +37,13 @@ CREATE TABLE vendas (
     qtd_parcelas     INTEGER NOT NULL CHECK (qtd_parcelas BETWEEN 1 AND 24),
     primeira_parcela DATE NOT NULL,
     criado_em        TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL,
-    CHECK (entrada < valor_total)
+    CHECK (entrada < valor_total),
+    /* Cada parcela precisa valer pelo menos R$ 0,01: financiar
+       R$ 0,01 em 3x geraria parcelas de R$ 0,00, que não são
+       cobráveis. O financiado em centavos tem que cobrir a
+       quantidade de parcelas. */
+    CONSTRAINT ck_vendas_financiado_minimo
+        CHECK ((valor_total - entrada) * 100 >= qtd_parcelas)
 );
 
 CREATE TABLE parcelas (
@@ -45,7 +51,8 @@ CREATE TABLE parcelas (
     venda_id   INTEGER NOT NULL REFERENCES vendas (id),
     numero     INTEGER NOT NULL,
     vencimento DATE NOT NULL,
-    valor      DECIMAL(12,2) NOT NULL,
+    valor      DECIMAL(12,2) NOT NULL
+               CONSTRAINT ck_parcelas_valor_positivo CHECK (valor > 0),
     pago_em    DATE,
     valor_pago DECIMAL(12,2),
     multa      DECIMAL(12,2) DEFAULT 0 NOT NULL,
@@ -54,20 +61,30 @@ CREATE TABLE parcelas (
     UNIQUE (venda_id, numero)
 );
 
+/* Recusa explícita da procedure, para o erro dizer o motivo em vez
+   de só estourar um CHECK genérico. */
+CREATE EXCEPTION ex_financiado_minimo
+    'Valor financiado menor que R$ 0,01 por parcela.';
+
 SET TERM ^ ;
 
 /* Gera as parcelas de uma venda: divide o valor financiado em centavos
    para não perder nem inventar dinheiro no arredondamento — a sobra
-   dos centavos vai na última parcela, como se faz no carnê de papel. */
+   dos centavos vai na última parcela, como se faz no carnê de papel.
+   Se o financiado tiver menos centavos que parcelas, alguma parcela
+   sairia R$ 0,00; nesse caso recusa, em vez de gerar carnê inválido
+   ou mudar a quantidade combinada. Os centavos vão em BIGINT: com
+   INTEGER, financiado acima de R$ 21.474.836,47 estourava, embora
+   as colunas DECIMAL(12,2) aceitem bem mais que isso. */
 CREATE PROCEDURE gerar_parcelas (p_venda_id INTEGER)
 AS
 DECLARE VARIABLE v_total DECIMAL(12,2);
 DECLARE VARIABLE v_entrada DECIMAL(12,2);
 DECLARE VARIABLE v_qtd INTEGER;
 DECLARE VARIABLE v_primeira DATE;
-DECLARE VARIABLE v_centavos INTEGER;
-DECLARE VARIABLE v_base INTEGER;
-DECLARE VARIABLE v_resto INTEGER;
+DECLARE VARIABLE v_centavos BIGINT;
+DECLARE VARIABLE v_base BIGINT;
+DECLARE VARIABLE v_resto BIGINT;
 DECLARE VARIABLE v_i INTEGER;
 DECLARE VARIABLE v_valor DECIMAL(12,2);
 BEGIN
@@ -75,15 +92,19 @@ BEGIN
       FROM vendas WHERE id = :p_venda_id
       INTO :v_total, :v_entrada, :v_qtd, :v_primeira;
 
-    v_centavos = CAST((v_total - v_entrada) * 100 AS INTEGER);
+    v_centavos = CAST((v_total - v_entrada) * 100 AS BIGINT);
+    IF (v_centavos < v_qtd) THEN
+        EXCEPTION ex_financiado_minimo;
     v_base = v_centavos / v_qtd;
     v_resto = v_centavos - (v_base * v_qtd);
     v_i = 1;
     WHILE (v_i <= v_qtd) DO
     BEGIN
-        v_valor = CAST(v_base AS DECIMAL(12,2)) / 100;
+        /* DECIMAL(18,2) no meio da conta: os centavos de uma venda
+           grande não cabem em DECIMAL(12,2) antes de dividir por 100. */
+        v_valor = CAST(v_base AS DECIMAL(18,2)) / 100;
         IF (v_i = v_qtd) THEN
-            v_valor = v_valor + CAST(v_resto AS DECIMAL(12,2)) / 100;
+            v_valor = v_valor + CAST(v_resto AS DECIMAL(18,2)) / 100;
         INSERT INTO parcelas (venda_id, numero, vencimento, valor)
         VALUES (:p_venda_id, :v_i, DATEADD(MONTH, :v_i - 1, :v_primeira), :v_valor);
         v_i = v_i + 1;

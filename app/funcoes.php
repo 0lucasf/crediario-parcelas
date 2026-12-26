@@ -68,6 +68,18 @@ function lerQuantidade(string $texto): ?int
     return $n > 0 ? $n : null;
 }
 
+/**
+ * O valor financiado cabe nas parcelas? Cada parcela precisa valer
+ * pelo menos R$ 0,01, então o financiado em centavos tem que ser
+ * maior ou igual à quantidade de parcelas (R$ 0,01 em 3x geraria
+ * parcelas de R$ 0,00). Comparo em centavos para o float não
+ * tropeçar na fronteira, ex.: 100,00 - 99,99.
+ */
+function cabeNasParcelas(float $total, float $entrada, int $qtd): bool
+{
+    return (int) round(($total - $entrada) * 100) >= $qtd;
+}
+
 /** Campo de texto do POST, sem quebrar se mandarem array. */
 function campo(array $fonte, string $nome): string
 {

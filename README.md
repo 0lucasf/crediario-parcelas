@@ -14,7 +14,9 @@ já com multa e juros calculados.
 - Cadastrar cliente com telefone e endereço
 - Registrar venda com entrada (ou sem) e de 1 a 24 parcelas
 - **Carnê gerado automaticamente**, com os centavos da divisão indo
-  para a última parcela (1000 em 3x vira 333,33 + 333,33 + 333,34)
+  para a última parcela (1000 em 3x vira 333,33 + 333,33 + 333,34).
+  Cada parcela vale pelo menos R$ 0,01: financiar R$ 0,01 em 3x é
+  recusado com explicação, em vez de gerar parcelas de R$ 0,00
 - Receber parcela mostrando a conta: valor, **multa de 2%** e **juros
   de 1% ao mês** proporcionais aos dias de atraso
 - Parcela paga não baixa duas vezes, nem com duas pessoas recebendo
@@ -67,6 +69,26 @@ Os clientes e vendas de exemplo são fictícios, com datas relativas a
 hoje: uma geladeira com parcela vencida, um sofá em dia e uma TV
 recém-vendida. O script `database.sql` cria um banco novo; para
 recomeçar do zero, apague o arquivo `.fdb` e rode o script de novo.
+Num banco criado antes da regra da parcela mínima, a tela já recusa
+financiamento que geraria parcela de R$ 0,00; para o banco recusar
+também, recrie pelo script ou aplique os `CHECK`s, a exceção
+`ex_financiado_minimo` e a procedure atual do `database.sql` (se já
+houver parcela zerada gravada, resolva ela antes, senão o `CHECK`
+novo não entra).
+
+## Testes
+
+Com o banco criado e o `config.php` apontando para ele:
+
+```bash
+php tests/teste_parcelas.php
+```
+
+Confere a regra da parcela mínima na tela e no banco (fronteiras
+como R$ 0,03 em 3x e R$ 0,24 em 24x), que a soma das parcelas é
+exatamente o valor financiado e que valor grande não estoura a
+conta de centavos da procedure. Cada caso roda numa transação
+desfeita no fim, então nada fica gravado.
 
 ## Estrutura
 
@@ -76,6 +98,8 @@ crediario-parcelas/
 ├── config.example.php
 ├── public/               # telas (painel, vendas, carnê, baixa...)
 │   └── assets/estilo.css
+├── tests/
+│   └── teste_parcelas.php  # regressão da parcela mínima e da soma
 └── app/
     ├── conexao.php       # conexão PDO com o Firebird
     └── funcoes.php       # sessão, CSRF, dinheiro, transação...

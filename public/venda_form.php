@@ -40,6 +40,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $erro = 'A quantidade de parcelas vai de 1 a 24.';
     } elseif (!$primeira || $primeira->format('Y-m-d') !== $valores['primeira_parcela']) {
         $erro = 'Informe a data da primeira parcela.';
+    } elseif (!cabeNasParcelas($total, $entrada, $qtd)) {
+        // Antes do token único: recusado aqui, o usuário corrige e
+        // reenvia o mesmo formulário sem cair no aviso de duplicado.
+        $erro = 'O valor financiado (total menos a entrada) precisa ser de pelo menos '
+            . dinheiro($qtd / 100) . ' para ' . $qtd . ' parcela(s) — no mínimo '
+            . 'R$ 0,01 por parcela. Diminua a entrada ou a quantidade de parcelas.';
     } elseif (!conferirTokenUnico()) {
         $erro = 'Essa venda já foi registrada. Veja a lista de vendas.';
     } else {
