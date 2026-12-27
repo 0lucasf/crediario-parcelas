@@ -1,0 +1,39 @@
+%% Fonte editável do diagrama em modelo-de-dados.svg
+%% Cardinalidade conferida em database.sql: FK NULL = lado opcional (|o).
+erDiagram
+    CLIENTES ||--o{ VENDAS : compra
+    VENDAS ||--o{ PARCELAS : "gera o carnê (app/procedure)"
+    CLIENTES {
+        int id PK
+        string nome
+        string telefone "NULL"
+        string endereco "NULL"
+    }
+    VENDAS {
+        int id PK
+        int cliente_id FK
+        string descricao
+        decimal valor_total
+        decimal entrada
+        int qtd_parcelas
+        date primeira_parcela
+        datetime criado_em
+    }
+    USUARIOS {
+        int id PK
+        string nome
+        string email UK
+        string senha_hash
+    }
+    PARCELAS {
+        int id PK
+        int venda_id FK
+        int numero UK
+        date vencimento
+        decimal valor
+        date pago_em "NULL"
+        decimal valor_pago "NULL"
+        decimal multa
+        decimal juros
+        string forma "NULL"
+    }

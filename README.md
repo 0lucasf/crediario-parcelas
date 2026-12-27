@@ -145,41 +145,9 @@ consulta de crédito do cliente. A multa e os juros são fixos (2% e
 
 ## Modelagem do banco
 
-```mermaid
-erDiagram
-    CLIENTES ||--o{ VENDAS : compra
-    VENDAS ||--|{ PARCELAS : "gera o carnê"
-    USUARIOS {
-        int id PK
-        string email UK
-        string senha_hash
-    }
-    CLIENTES {
-        int id PK
-        string nome
-        string telefone
-        string endereco
-    }
-    VENDAS {
-        int id PK
-        int cliente_id FK
-        decimal valor_total
-        decimal entrada
-        int qtd_parcelas
-        date primeira_parcela
-    }
-    PARCELAS {
-        int id PK
-        int venda_id FK
-        int numero
-        date vencimento
-        decimal valor
-        date pago_em
-        decimal valor_pago
-        decimal multa
-        decimal juros
-    }
-```
+![Diagrama entidade-relacionamento do crediário: cada venda pertence a exatamente um cliente e cada parcela a exatamente uma venda; no banco uma venda pode ter zero ou muitas parcelas, e é a procedure gerar_parcelas, chamada pela aplicação na mesma transação, que gera de 1 a 24 parcelas; usuarios é tabela isolada, só de login.](docs/diagrams/modelo-de-dados.svg)
+
+Leitura do diagrama: a cardinalidade foi conferida no `database.sql` — FK marcada `NULL` é opcional (0..1) e campo sem marca é `NOT NULL`. O quadro inferior separa o que o **banco** garante (FK, `CHECK`, trigger, `ENUM`) do que a **aplicação** garante (regra no PHP). Fonte editável (Mermaid): [docs/diagrams/modelo-de-dados.mmd](docs/diagrams/modelo-de-dados.mmd).
 
 ## Regras de negócio e exemplo
 
