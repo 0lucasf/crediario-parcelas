@@ -58,8 +58,13 @@ Firebird 3 (ou mais novo) rodando.
 
 ```bash
 # 1. ajuste o caminho do .fdb e a senha do SYSDBA no database.sql
-#    (nas linhas CREATE DATABASE e CONNECT) e crie o banco:
-isql -user SYSDBA -password <senha> -input database.sql
+#    (nas linhas CREATE DATABASE e CONNECT) e crie o banco.
+#    A senha vai numa variável de ambiente temporária, lida sem eco
+#    (não fica no histórico do shell) e apagada logo depois:
+read -r -s -p 'Senha do SYSDBA: ' ISC_PASSWORD; echo
+export ISC_USER=SYSDBA ISC_PASSWORD
+isql -input database.sql
+unset ISC_PASSWORD
 #    no Linux o comando pode se chamar isql-fb
 
 # 2. configure a conexão
@@ -90,17 +95,30 @@ novo não entra).
 
 ## Testes
 
-Com o banco criado e o `config.php` apontando para ele:
+Regressão **manual, fora do CI** (no CI este projeto roda só a checagem de
+sintaxe `php -l` — não há Firebird no CI). São **23 conferências** em
+`tests/teste_parcelas.php`, executadas contra um **banco Firebird
+descartável**: crie um `.fdb` de teste separado pelo `database.sql` (outro
+nome de arquivo, sem apagar nem reaproveitar o banco em uso) e aponte o
+`config.php` para esse banco descartável antes de rodar — nunca para um
+banco com dados reais. Cada caso roda numa transação desfeita no fim,
+então nada fica gravado, mas o banco descartável é a garantia de que um
+erro no meio do caminho não toca nos dados de verdade.
 
 ```bash
 php tests/teste_parcelas.php
 ```
 
-Confere a regra da parcela mínima na tela e no banco (fronteiras
-como R$ 0,03 em 3x e R$ 0,24 em 24x), que a soma das parcelas é
-exatamente o valor financiado e que valor grande não estoura a
-conta de centavos da procedure. Cada caso roda numa transação
-desfeita no fim, então nada fica gravado.
+Confere a regra da parcela mínima na tela e no banco (fronteiras como
+R$ 0,03 em 3x passa e R$ 0,02 não; R$ 0,24 em 24x passa e R$ 0,23 não),
+que a soma das parcelas é exatamente o valor financiado e que valor
+grande não estoura a conta de centavos da procedure (`BIGINT`).
+Resultado na última revisão: **23/23 passaram** (PHP 8.3, Firebird 3.0).
+
+Roteiro manual rápido: entrar com o usuário de exemplo, conferir no
+painel a parcela vencida da geladeira, abrir Inadimplentes e ver multa +
+juros, receber uma parcela e confirmar que ela some dos vencidos e não
+aceita segunda baixa.
 
 ## Estrutura
 
@@ -212,14 +230,20 @@ então isso nunca é o procedimento padrão.
 Backup com a ferramenta oficial do Firebird (`gbak`), sem parar o banco:
 
 ```bash
-gbak -b -user SYSDBA -password <senha> localhost:/caminho/banco.fdb backup-AAAA-MM-DD.fbk
+read -r -s -p 'Senha do SYSDBA: ' ISC_PASSWORD; echo
+export ISC_USER=SYSDBA ISC_PASSWORD
+gbak -b localhost:/caminho/banco.fdb backup-AAAA-MM-DD.fbk
+unset ISC_PASSWORD
 ```
 
 Restauração (sempre para um arquivo **novo**, conferindo antes de trocar
 o banco em uso):
 
 ```bash
-gbak -c -user SYSDBA -password <senha> backup-AAAA-MM-DD.fbk localhost:/caminho/banco-restaurado.fdb
+read -r -s -p 'Senha do SYSDBA: ' ISC_PASSWORD; echo
+export ISC_USER=SYSDBA ISC_PASSWORD
+gbak -c backup-AAAA-MM-DD.fbk localhost:/caminho/banco-restaurado.fdb
+unset ISC_PASSWORD
 ```
 
 Para atualizar a estrutura de um banco que já tem dados:
@@ -238,26 +262,6 @@ regra da parcela mínima continua recusando a venda na tela; para o banco
 recusar também, aplique os `CHECK`s, a exception e a procedure atual do
 `database.sql` seguindo os passos acima (resolvendo antes qualquer
 parcela zerada já gravada).
-
-## Testes
-
-Automatizado, contra um banco Firebird de teste criado pelo
-`database.sql` (cada caso roda em transação desfeita no fim):
-
-```bash
-php tests/teste_parcelas.php
-```
-
-São 23 casos: fronteiras da parcela mínima na tela e no banco
-(R$ 0,03 em 3x passa, R$ 0,02 não; R$ 0,24 em 24x passa, R$ 0,23 não),
-soma das parcelas igual ao financiado e valores grandes sem estourar a
-conta de centavos (`BIGINT`). Resultado na última revisão:
-**23/23 passaram** (PHP 8.3, Firebird 3.0).
-
-Roteiro manual rápido: entrar com o usuário de exemplo, conferir no
-painel a parcela vencida da geladeira, abrir Inadimplentes e ver multa +
-juros, receber uma parcela e confirmar que ela some dos vencidos e não
-aceita segunda baixa.
 
 ## Licença e autoria
 
