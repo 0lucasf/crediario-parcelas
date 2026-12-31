@@ -75,9 +75,9 @@ jobs:
           ANTES=$(echo "SELECT COUNT(*) FROM parcelas;" | \
             isql-fb -user SYSDBA -password "$FB_PASS" "localhost/$FB_PORT:/tmp/fbtest/crediario_parcelas.fdb" | grep -o '[0-9]*' | tail -1)
           gbak -b -user SYSDBA -password "$FB_PASS" \
-            localhost/$FB_PORT:/tmp/fbtest/crediario_parcelas.fdb /tmp/fbtest/backup.fbk
+            localhost/$FB_PORT:/tmp/fbtest/crediario_parcelas.fdb /tmp/backup.fbk
           gbak -c -user SYSDBA -password "$FB_PASS" \
-            /tmp/fbtest/backup.fbk localhost/$FB_PORT:/tmp/fbtest/restaurado.fdb
+            /tmp/backup.fbk localhost/$FB_PORT:/tmp/fbtest/restaurado.fdb
           DEPOIS=$(echo "SELECT COUNT(*) FROM parcelas;" | \
             isql-fb -user SYSDBA -password "$FB_PASS" "localhost/$FB_PORT:/tmp/fbtest/restaurado.fdb" | grep -o '[0-9]*' | tail -1)
           echo "parcelas: antes=$ANTES depois=$DEPOIS"
