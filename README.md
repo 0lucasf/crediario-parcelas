@@ -95,25 +95,32 @@ novo não entra).
 
 ## Testes
 
-Regressão **manual, fora do CI** (no CI este projeto roda só a checagem de
-sintaxe `php -l` — não há Firebird no CI). São **23 conferências** em
-`tests/teste_parcelas.php`, executadas contra um **banco Firebird
-descartável**: crie um `.fdb` de teste separado pelo `database.sql` (outro
-nome de arquivo, sem apagar nem reaproveitar o banco em uso) e aponte o
-`config.php` para esse banco descartável antes de rodar — nunca para um
-banco com dados reais. Cada caso roda numa transação desfeita no fim,
-então nada fica gravado, mas o banco descartável é a garantia de que um
-erro no meio do caminho não toca nos dados de verdade.
+Duas suítes, as duas rodando no CI contra um **Firebird 3 real** (o
+workflow instala o servidor, cria o banco de teste pelo
+`database.sql`, roda os testes e faz backup com `gbak` restaurando
+num arquivo novo e comparando as contagens; a sintaxe PHP é conferida
+em PHP 8.2 e 8.3):
+
+- `tests/teste_parcelas.php` — **23 conferências** da regra da parcela
+  mínima na tela e no banco (fronteiras como R$ 0,03 em 3x passa e
+  R$ 0,02 não; R$ 0,24 em 24x passa e R$ 0,23 não), da soma das
+  parcelas igual ao valor financiado e de valor grande sem estourar a
+  conta de centavos da procedure (`BIGINT`). Cada caso roda numa
+  transação desfeita no fim.
+- `tests/integracao.php` — **12 casos** funcionais: login de exemplo,
+  encargo de atraso exato (multa + juros), carnê e view de atraso,
+  rollback de venda + parcelas, CHECK de entrada e duas baixas
+  simultâneas da mesma parcela (só uma recebe).
+
+Para rodar local, crie um `.fdb` descartável pelo `database.sql`
+(outro nome de arquivo, nunca o banco em uso), aponte o `config.php`
+para ele e rode:
 
 ```bash
 php tests/teste_parcelas.php
+TEST_FB_DB=/caminho/crediario_teste.fdb TEST_FB_USER=SYSDBA \
+TEST_FB_PASS=... php tests/integracao.php
 ```
-
-Confere a regra da parcela mínima na tela e no banco (fronteiras como
-R$ 0,03 em 3x passa e R$ 0,02 não; R$ 0,24 em 24x passa e R$ 0,23 não),
-que a soma das parcelas é exatamente o valor financiado e que valor
-grande não estoura a conta de centavos da procedure (`BIGINT`).
-Resultado na última revisão: **23/23 passaram** (PHP 8.3, Firebird 3.0).
 
 Roteiro manual rápido: entrar com o usuário de exemplo, conferir no
 painel a parcela vencida da geladeira, abrir Inadimplentes e ver multa +

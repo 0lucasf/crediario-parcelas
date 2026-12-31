@@ -23,3 +23,58 @@ jobs:
         run: |
           find . -name '*.php' -not -name 'config.php' -print0 |
             xargs -0 -n1 php -l
+
+  integracao:
+    name: Firebird 3 real (schema, integração, backup/restauração)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Instalar PHP com pdo_firebird e o servidor Firebird 3
+        run: |
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            php-cli php8.3-interbase php8.3-mbstring \
+            firebird3.0-server firebird3.0-utils
+          sudo service firebird3.0 start || true
+          php -m | grep -i firebird
+      - name: Criar banco de teste pelo database.sql
+        run: |
+          PASS=$(sudo grep '^ISC_PASSWORD=' /etc/firebird/3.0/SYSDBA.password | cut -d= -f2- | tr -d '"')
+          echo "::add-mask::$PASS"
+          echo "FB_PASS=$PASS" >> "$GITHUB_ENV"
+          sudo mkdir -p /tmp/fbtest
+          sudo chown firebird:firebird /tmp/fbtest
+          sed -e "s|/caminho/para/crediario_parcelas.fdb|/tmp/fbtest/crediario_parcelas.fdb|g" \
+              -e "s|PASSWORD 'masterkey'|PASSWORD '$PASS'|g" \
+              database.sql > /tmp/fbtest/criar.sql
+          for i in $(seq 1 15); do
+            isql-fb -input /tmp/fbtest/criar.sql && test -f /tmp/fbtest/crediario_parcelas.fdb && break
+            sleep 2
+          done
+          test -f /tmp/fbtest/crediario_parcelas.fdb
+          echo "SELECT COUNT(*) FROM parcelas;" | \
+            isql-fb -user SYSDBA -password "$PASS" "localhost:/tmp/fbtest/crediario_parcelas.fdb"
+      - name: Testes de integração contra o Firebird real
+        env:
+          TEST_FB_DB: /tmp/fbtest/crediario_parcelas.fdb
+          TEST_FB_USER: SYSDBA
+          TEST_FB_PASS: ${{ env.FB_PASS }}
+        run: php tests/integracao.php
+      - name: Regressão do carnê (teste_parcelas.php)
+        run: |
+          printf '%s\n' '<?php' \
+            "return ['host' => 'localhost', 'banco' => '/tmp/fbtest/crediario_parcelas.fdb'," \
+            "        'usuario' => 'SYSDBA', 'senha' => '$FB_PASS'];" > config.php
+          php tests/teste_parcelas.php
+      - name: Backup com gbak e restauração em arquivo novo
+        run: |
+          ANTES=$(echo "SELECT COUNT(*) FROM parcelas;" | \
+            isql-fb -user SYSDBA -password "$FB_PASS" "localhost:/tmp/fbtest/crediario_parcelas.fdb" | grep -o '[0-9]*' | tail -1)
+          gbak -b -user SYSDBA -password "$FB_PASS" \
+            localhost:/tmp/fbtest/crediario_parcelas.fdb /tmp/fbtest/backup.fbk
+          gbak -c -user SYSDBA -password "$FB_PASS" \
+            /tmp/fbtest/backup.fbk localhost:/tmp/fbtest/restaurado.fdb
+          DEPOIS=$(echo "SELECT COUNT(*) FROM parcelas;" | \
+            isql-fb -user SYSDBA -password "$FB_PASS" "localhost:/tmp/fbtest/restaurado.fdb" | grep -o '[0-9]*' | tail -1)
+          echo "parcelas: antes=$ANTES depois=$DEPOIS"
+          test "$ANTES" = "$DEPOIS"
