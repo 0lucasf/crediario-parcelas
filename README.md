@@ -101,6 +101,16 @@ workflow instala o servidor, cria o banco de teste pelo
 num arquivo novo e comparando as contagens; a sintaxe PHP é conferida
 em PHP 8.2 e 8.3):
 
+Reprodutibilidade do CI: runner pinado em `ubuntu-24.04` (o
+`ubuntu-latest` troca de release sozinho e mudaria PHP/Firebird do
+apt sem decisão), servidor Firebird 3 instalado do apt dessa release
+com as versões impressas no log do run, banco descartável criado do
+zero pelo `database.sql` a cada execução, fuso `America/Recife` e
+espera explícita da porta do servidor antes dos testes. As datas dos
+casos são relativas (`CURRENT_DATE`) ou fixas em função pura, sem
+depender do dia da execução — a única fronteira é rodar exatamente
+na virada da meia-noite.
+
 - `tests/teste_parcelas.php` — **23 conferências** da regra da parcela
   mínima na tela e no banco (fronteiras como R$ 0,03 em 3x passa e
   R$ 0,02 não; R$ 0,24 em 24x passa e R$ 0,23 não), da soma das
