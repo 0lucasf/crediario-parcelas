@@ -46,9 +46,9 @@ jobs:
           sudo chown firebird:firebird /tmp/fbtest
           sed -e "s|/caminho/para/crediario_parcelas.fdb|/tmp/fbtest/crediario_parcelas.fdb|g" \
               -e "s|PASSWORD 'masterkey'|PASSWORD '$PASS'|g" \
-              database.sql > /tmp/fbtest/criar.sql
+              database.sql > /tmp/criar.sql
           for i in $(seq 1 15); do
-            isql-fb -input /tmp/fbtest/criar.sql && test -f /tmp/fbtest/crediario_parcelas.fdb && break
+            isql-fb -input /tmp/criar.sql && test -f /tmp/fbtest/crediario_parcelas.fdb && break
             sleep 2
           done
           test -f /tmp/fbtest/crediario_parcelas.fdb
