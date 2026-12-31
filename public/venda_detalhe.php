@@ -28,7 +28,7 @@ foreach ($parcelas as $parcela) {
 ?>
 <div class="cabecalho-carne">
   <h1>Carnê — <?= e($venda['DESCRICAO']) ?></h1>
-  <button type="button" class="botao secundario nao-imprimir" onclick="window.print()">Imprimir carnê</button>
+  <button type="button" class="botao secundario nao-imprimir" data-imprimir>Imprimir carnê</button>
 </div>
 <p class="resumo">
   Cliente: <strong><?= e($venda['CLIENTE']) ?></strong>
