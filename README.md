@@ -117,17 +117,17 @@ na virada da meia-noite.
   parcelas igual ao valor financiado e de valor grande sem estourar a
   conta de centavos da procedure (`BIGINT`). Cada caso roda numa
   transação desfeita no fim.
-- `tests/integracao.php` — **12 casos** funcionais: login de exemplo,
+- `tests/integracao.php` — **13 casos** funcionais: login de exemplo,
   encargo de atraso exato (multa + juros), carnê e view de atraso,
   rollback de venda + parcelas, CHECK de entrada e duas baixas
   simultâneas da mesma parcela (só uma recebe).
 
 Há ainda a suíte de segurança de login em `tests/seguranca.php`
-(17 casos, sem banco): limite de tentativas por conta + IP,
+(19 casos, sem banco): limite de tentativas por conta + IP,
 credencial de demonstração só em localhost e senha de banco
-padrão recusada fora de localhost. Ela roda no CI em PHP 8.2 e
+padrão recusada fora de localhost e página genérica de erro interno sem vazar detalhe. Ela roda no CI em PHP 8.2 e
 8.3 (`php tests/seguranca.php` para rodar local). Somando as
-suítes, o projeto tem 52 casos de teste.
+suítes, o projeto tem 55 casos de teste.
 
 Para rodar local, crie um `.fdb` descartável pelo `database.sql`
 (outro nome de arquivo, nunca o banco em uso), aponte o `config.php`

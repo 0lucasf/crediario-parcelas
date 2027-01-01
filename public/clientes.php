@@ -16,7 +16,11 @@ $sql = "SELECT c.*,
 $params = [];
 if ($busca !== '') {
     $termo = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $busca) . '%';
-    $sql .= " WHERE UPPER(c.nome) LIKE UPPER(?) ESCAPE '\\' OR c.telefone LIKE ? ESCAPE '\\'";
+    // CAST no termo: sem ele o Firebird infere o tamanho do parâmetro
+    // pela menor coluna (telefone, VARCHAR(20)) e busca mais longa que
+    // isso estoura com erro de truncamento em vez de só não achar nada.
+    $sql .= " WHERE UPPER(c.nome) LIKE UPPER(CAST(? AS VARCHAR(500))) ESCAPE '\\'"
+        . " OR c.telefone LIKE CAST(? AS VARCHAR(500)) ESCAPE '\\'";
     $params = [$termo, $termo];
 }
 $sql .= ' ORDER BY c.nome';
