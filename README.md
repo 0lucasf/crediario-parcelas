@@ -122,6 +122,13 @@ na virada da meia-noite.
   rollback de venda + parcelas, CHECK de entrada e duas baixas
   simultâneas da mesma parcela (só uma recebe).
 
+Há ainda a suíte de segurança de login em `tests/seguranca.php`
+(17 casos, sem banco): limite de tentativas por conta + IP,
+credencial de demonstração só em localhost e senha de banco
+padrão recusada fora de localhost. Ela roda no CI em PHP 8.2 e
+8.3 (`php tests/seguranca.php` para rodar local). Somando as
+suítes, o projeto tem 52 casos de teste.
+
 Para rodar local, crie um `.fdb` descartável pelo `database.sql`
 (outro nome de arquivo, nunca o banco em uso), aponte o `config.php`
 para ele e rode:
